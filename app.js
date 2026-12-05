@@ -15,18 +15,13 @@ const db = getFirestore(app);
 const docRef = doc(db, "configuracoes", "tv_salao");
 
 let dadosGlobais = {
-    canais: [{ id: "jfKfPfyJRdk", nome: "Canal Padrão (Exemplo)" }],
     bibliotecaProps: [{ id: "jfKfPfyJRdk", nome: "Propaganda Padrão", comSom: false }],
     sequenciaProps: [{ id: "jfKfPfyJRdk", nome: "Propaganda Padrão", comSom: false }],
-    ativoHorizontal: "jfKfPfyJRdk",
-    volumeTv: 100,
     volumeProp: 100
 };
 
-let playerTv = null;
 let playerProp = null;
 let indicePropAtual = 0;
-let timerVerificacao = null;
 let wakeLock = null;
 
 async function solicitarWakeLock() {
@@ -46,27 +41,14 @@ document.addEventListener('visibilitychange', async () => {
     }
 });
 
-// Ouve as alterações do Firebase em tempo real (Sincroniza telemóvel e TV na hora)
 onSnapshot(docRef, (docSnap) => {
     if (docSnap.exists()) {
-        const novosDados = docSnap.data();
-        const canalAntigo = dadosGlobais.ativoHorizontal;
-        dadosGlobais = novosDados;
+        dadosGlobais = {
+            ...dadosGlobais,
+            ...docSnap.data()
+        };
         renderizarPainel();
-        
-        aplicarVolumesNosPlayers();
-
-        const viewTv = document.getElementById('view-tv');
-        if (viewTv && !viewTv.classList.contains('hidden')) {
-            if (playerTv && typeof playerTv.loadVideoById === 'function' && canalAntigo !== dadosGlobais.ativoHorizontal) {
-                playerTv.loadVideoById(dadosGlobais.ativoHorizontal);
-                setTimeout(() => {
-                    playerTv.playVideo();
-                    aplicarVolumesNosPlayers();
-                    aplicarRegraDeSomAtual();
-                }, 500);
-            }
-        }
+        aplicarVolumeEAudioAtual();
     } else {
         salvarNoFirebase(dadosGlobais);
     }
@@ -74,38 +56,44 @@ onSnapshot(docRef, (docSnap) => {
 
 async function salvarNoFirebase(dados) {
     try {
-        await setDoc(docRef, dados);
+        await setDoc(docRef, dados, { merge: true });
     } catch (e) {
         console.error("Erro ao salvar no Firestore: ", e);
     }
 }
-
-window.alterarVolumeTv = function(valor) {
-    dadosGlobais.volumeTv = parseInt(valor);
-    const label = document.getElementById('label-vol-tv');
-    if (label) label.innerText = `${valor}%`;
-    salvarNoFirebase(dadosGlobais);
-    aplicarVolumesNosPlayers();
-};
 
 window.alterarVolumeProp = function(valor) {
     dadosGlobais.volumeProp = parseInt(valor);
     const label = document.getElementById('label-vol-prop');
     if (label) label.innerText = `${valor}%`;
     salvarNoFirebase(dadosGlobais);
-    aplicarVolumesNosPlayers();
+    aplicarVolumeEAudioAtual();
 };
 
-function aplicarVolumesNosPlayers() {
-    const volTv = dadosGlobais.volumeTv !== undefined ? dadosGlobais.volumeTv : 100;
+function aplicarVolumeEAudioAtual() {
+    if (!dadosGlobais.sequenciaProps || dadosGlobais.sequenciaProps.length === 0) return;
+
+    const propAtual = dadosGlobais.sequenciaProps[indicePropAtual];
+    const indicador = document.getElementById('status-audio-tv');
     const volProp = dadosGlobais.volumeProp !== undefined ? dadosGlobais.volumeProp : 100;
 
     if (playerProp && typeof playerProp.setVolume === 'function') {
         playerProp.setVolume(volProp);
     }
 
-    // Reavalia a regra de som para garantir que os volumes e mutes fiquem corretos
-    aplicarRegraDeSomAtual();
+    if (propAtual && propAtual.comSom && volProp > 0) {
+        if (playerProp && typeof playerProp.unMute === 'function') playerProp.unMute();
+        if (indicador) {
+            indicador.innerText = `🔊 ${propAtual.nome} (${volProp}%)`;
+            indicador.classList.remove('hidden');
+        }
+    } else {
+        if (playerProp && typeof playerProp.mute === 'function') playerProp.mute();
+        if (indicador) {
+            indicador.innerText = `🔇 ${propAtual ? propAtual.nome : 'Mudo'}`;
+            indicador.classList.remove('hidden');
+        }
+    }
 }
 
 window.mudarAba = function(aba) {
@@ -130,14 +118,11 @@ window.mudarAba = function(aba) {
         }
 
         solicitarWakeLock();
-
     } else {
         viewTv.classList.add('hidden');
         viewPainel.classList.remove('hidden');
-        if (timerVerificacao) clearInterval(timerVerificacao);
-        if (playerTv && typeof playerTv.destroy === 'function') playerTv.destroy();
         if (playerProp && typeof playerProp.destroy === 'function') playerProp.destroy();
-        
+
         if (wakeLock !== null) {
             wakeLock.release().then(() => {
                 wakeLock = null;
@@ -151,64 +136,31 @@ window.mudarAba = function(aba) {
 window.iniciarTransmissaoComSom = function() {
     const modalSom = document.getElementById('modal-ativar-som');
     if (modalSom) modalSom.classList.add('hidden');
-    iniciarPlayersAPI();
+    iniciarPlayerPropagandas();
     solicitarWakeLock();
 };
 
 function extrairIdYoutube(urlOuId) {
     if (!urlOuId) return '';
     let id = urlOuId.trim();
-    
+
     if (id.includes('/shorts/')) {
         const partes = id.split('/shorts/');
-        if (partes[1]) {
-            return partes[1].split('?')[0].split('/')[0];
-        }
+        if (partes[1]) return partes[1].split('?')[0].split('/')[0];
     }
 
     if (id.includes('/live/')) {
         const partes = id.split('/live/');
-        if (partes[1]) {
-            return partes[1].split('?')[0].split('/')[0];
-        }
+        if (partes[1]) return partes[1].split('?')[0].split('/')[0];
     }
-    
+
     if (id.includes('youtube.com') || id.includes('youtu.be')) {
         const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
         const match = id.match(regExp);
-        if (match && match[2].length === 11) {
-            return match[2];
-        }
+        if (match && match[2].length === 11) return match[2];
     }
     return id;
 }
-
-window.adicionarCanal = function() {
-    const nome = document.getElementById('input-nome-canal').value.trim();
-    const link = document.getElementById('input-link-canal').value.trim();
-
-    if (!nome || !link) {
-        alert('Preencha o nome e o link do canal.');
-        return;
-    }
-
-    dadosGlobais.canais.push({ id: extrairIdYoutube(link), nome: nome });
-    salvarNoFirebase(dadosGlobais);
-
-    document.getElementById('input-nome-canal').value = '';
-    document.getElementById('input-link-canal').value = '';
-};
-
-window.removerCanal = function(index) {
-    dadosGlobais.canais.splice(index, 1);
-    salvarNoFirebase(dadosGlobais);
-};
-
-window.selecionarCanalAtivo = function(id) {
-    dadosGlobais.ativoHorizontal = id;
-    salvarNoFirebase(dadosGlobais);
-    alert('Canal definido na TV!');
-};
 
 window.adicionarPropaganda = function() {
     const nome = document.getElementById('input-nome-prop').value.trim();
@@ -253,37 +205,11 @@ window.salvarSequencia = function() {
 };
 
 function renderizarPainel() {
-    const rangeTv = document.getElementById('range-vol-tv');
-    const labelTv = document.getElementById('label-vol-tv');
-    if (rangeTv && dadosGlobais.volumeTv !== undefined) {
-        rangeTv.value = dadosGlobais.volumeTv;
-        if (labelTv) labelTv.innerText = `${dadosGlobais.volumeTv}%`;
-    }
-
     const rangeProp = document.getElementById('range-vol-prop');
     const labelProp = document.getElementById('label-vol-prop');
     if (rangeProp && dadosGlobais.volumeProp !== undefined) {
         rangeProp.value = dadosGlobais.volumeProp;
         if (labelProp) labelProp.innerText = `${dadosGlobais.volumeProp}%`;
-    }
-
-    const containerCanais = document.getElementById('lista-canais');
-    if (containerCanais) {
-        containerCanais.innerHTML = dadosGlobais.canais.length === 0 ? '<p class="text-xs text-gray-500 italic">Nenhum canal.</p>' : '';
-        dadosGlobais.canais.forEach((canal, index) => {
-            const ativo = dadosGlobais.ativoHorizontal === canal.id;
-            containerCanais.innerHTML += `
-                <div class="flex items-center justify-between bg-gray-950 border ${ativo ? 'border-blue-500 bg-blue-950/20' : 'border-gray-800'} p-2.5 rounded-xl text-xs">
-                    <span class="font-medium truncate mr-2">${canal.nome}</span>
-                    <div class="flex items-center space-x-1 shrink-0">
-                        <button onclick="selecionarCanalAtivo('${canal.id}')" class="px-2 py-1 font-bold rounded ${ativo ? 'bg-blue-600 text-white' : 'bg-gray-800 hover:bg-gray-700 text-gray-300'}">
-                            ${ativo ? 'Transmitindo' : 'Usar'}
-                        </button>
-                        <button onclick="removerCanal(${index})" class="text-red-400 hover:text-red-300 p-1">🗑️</button>
-                    </div>
-                </div>
-            `;
-        });
     }
 
     const containerBib = document.getElementById('lista-biblioteca-props');
@@ -337,120 +263,52 @@ function renderizarPainel() {
     }
 }
 
-function iniciarPlayersAPI() {
-    if (playerTv) playerTv.destroy();
-    if (playerProp) playerProp.destroy();
-
-    const containerTv = document.getElementById('player-horizontal-container');
-    if (containerTv) containerTv.innerHTML = '<div id="yt-player-tv" class="w-full h-full"></div>';
+function iniciarPlayerPropagandas() {
+    if (playerProp && typeof playerProp.destroy === 'function') {
+        playerProp.destroy();
+    }
 
     const containerProp = document.getElementById('player-vertical-container');
-    if (containerProp) containerProp.innerHTML = '<div id="yt-player-prop" class="w-full h-full"></div>';
+    if (containerProp) {
+        containerProp.innerHTML = '<div id="yt-player-prop" class="w-full h-full"></div>';
+    }
 
-    playerTv = new YT.Player('yt-player-tv', {
+    if (!dadosGlobais.sequenciaProps || dadosGlobais.sequenciaProps.length === 0) return;
+
+    const idsPlaylist = dadosGlobais.sequenciaProps.map(p => p.id);
+    const indiceSalvo = localStorage.getItem('tv_salao_indice_prop');
+
+    if (indiceSalvo !== null && parseInt(indiceSalvo, 10) < idsPlaylist.length) {
+        indicePropAtual = parseInt(indiceSalvo, 10);
+    } else {
+        indicePropAtual = 0;
+    }
+
+    playerProp = new YT.Player('yt-player-prop', {
         height: '100%',
         width: '100%',
-        videoId: dadosGlobais.ativoHorizontal,
+        videoId: idsPlaylist[indicePropAtual],
         playerVars: {
             'autoplay': 1,
-            'mute': 0,
+            'mute': 1,
             'controls': 0,
             'disablekb': 1,
             'modestbranding': 1,
-            'loop': 1,
-            'playlist': dadosGlobais.ativoHorizontal
+            'playsinline': 1
         },
         events: {
             'onReady': (event) => {
-                event.target.unMute();
-                aplicarVolumesNosPlayers();
                 event.target.playVideo();
-                aplicarRegraDeSomAtual();
+                aplicarVolumeEAudioAtual();
+            },
+            'onStateChange': (event) => {
+                if (event.data === YT.PlayerState.ENDED) {
+                    indicePropAtual = (indicePropAtual + 1) % idsPlaylist.length;
+                    localStorage.setItem('tv_salao_indice_prop', indicePropAtual);
+                    playerProp.loadVideoById(idsPlaylist[indicePropAtual]);
+                    aplicarVolumeEAudioAtual();
+                }
             }
         }
     });
-
-    if (dadosGlobais.sequenciaProps.length > 0) {
-        const idsPlaylist = dadosGlobais.sequenciaProps.map(p => p.id);
-        
-        const indiceSalvo = localStorage.getItem('tv_salao_indice_prop');
-        if (indiceSalvo !== null && parseInt(indiceSalvo) < idsPlaylist.length) {
-            indicePropAtual = parseInt(indiceSalvo);
-        } else {
-            indicePropAtual = 0;
-        }
-
-        playerProp = new YT.Player('yt-player-prop', {
-            height: '100%',
-            width: '100%',
-            videoId: idsPlaylist[indicePropAtual],
-            playerVars: {
-                'autoplay': 1,
-                'mute': 1,
-                'controls': 0,
-                'disablekb': 1,
-                'modestbranding': 1,
-                'playsinline': 1
-            },
-            events: {
-                'onReady': (event) => {
-                    event.target.playVideo();
-                    aplicarVolumesNosPlayers();
-                    aplicarRegraDeSomAtual();
-                },
-                'onStateChange': (event) => {
-                    if (event.data === YT.PlayerState.ENDED) {
-                        indicePropAtual = (indicePropAtual + 1) % idsPlaylist.length;
-                        localStorage.setItem('tv_salao_indice_prop', indicePropAtual);
-                        playerProp.loadVideoById(idsPlaylist[indicePropAtual]);
-                        aplicarVolumesNosPlayers();
-                        aplicarRegraDeSomAtual();
-                    }
-                }
-            }
-        });
-    }
-
-    if (timerVerificacao) clearInterval(timerVerificacao);
-    timerVerificacao = setInterval(() => {
-        if (playerTv && playerTv.getPlayerState && playerTv.getPlayerState() !== YT.PlayerState.PLAYING) {
-            playerTv.playVideo();
-        }
-    }, 1000);
-}
-
-function aplicarRegraDeSomAtual() {
-    if (!dadosGlobais.sequenciaProps || dadosGlobais.sequenciaProps.length === 0) return;
-
-    const propAtual = dadosGlobais.sequenciaProps[indicePropAtual];
-    const indicador = document.getElementById('status-audio-tv');
-    const volTv = dadosGlobais.volumeTv !== undefined ? dadosGlobais.volumeTv : 100;
-    const volProp = dadosGlobais.volumeProp !== undefined ? dadosGlobais.volumeProp : 100;
-
-    if (propAtual && propAtual.comSom) {
-        // Propaganda com som: TV fica muda (volume 0 ou mute) e Propaganda toca com o volume definido
-        if (playerTv && typeof playerTv.mute === 'function') {
-            playerTv.mute();
-        }
-        if (playerProp && typeof playerProp.unMute === 'function') {
-            playerProp.unMute();
-            playerProp.setVolume(volProp);
-        }
-        if (indicador) {
-            indicador.innerText = `🎬 Propaganda com Som: ${propAtual.nome}`;
-            indicador.classList.remove('hidden');
-        }
-    } else {
-        // Propaganda muda: TV volta a tocar com o volume configurado e Propaganda fica muda
-        if (playerTv && typeof playerTv.unMute === 'function') {
-            playerTv.unMute();
-            playerTv.setVolume(volTv);
-        }
-        if (playerProp && typeof playerProp.mute === 'function') {
-            playerProp.mute();
-        }
-        if (indicador) {
-            indicador.classList.add('hidden');
-        }
-    }
 }
