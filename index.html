@@ -11,7 +11,6 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
     <style>
-        /* Desativa a seleção de texto em toda a página para evitar seleções indesejadas ao clicar */
         * {
             -webkit-user-select: none;
             -moz-user-select: none;
@@ -30,21 +29,11 @@
             top: 0 !important;
             left: 0 !important;
         }
+
         .zoom-preenchimento {
-            transform: scale(1.35);
+            transform: scale(1.15);
             transform-origin: center center;
             transition: transform 0.2s ease-out;
-        }
-        @media (orientation: portrait) {
-            #view-tv {
-                flex-direction: column !important;
-            }
-            #view-tv > div:last-child {
-                width: 100% !important;
-                height: 35vh !important;
-                border-left: none !important;
-                border-top: 1px solid rgba(255,255,255,0.1);
-            }
         }
     </style>
 </head>
@@ -54,99 +43,64 @@
     <main id="view-painel" class="max-w-4xl w-full space-y-8 pb-12">
         <div class="text-center space-y-2">
             <h1 class="text-3xl font-bold tracking-wide">📺 Painel de Controle - TV do Salão</h1>
-            <p class="text-sm text-gray-400">Gerenciamento em tempo real (Sincronizado na Nuvem).</p>
+            <p class="text-sm text-gray-400">Exibição contínua de propagandas verticais em tela cheia.</p>
         </div>
 
         <div>
-            <button onclick="mudarAba('tv')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl transition shadow-lg text-lg flex items-center justify-center space-x-2">
-                <span>🚀 Abrir Tela do Salão (TV)</span>
+            <button onclick="mudarAba('tv')" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-4 rounded-xl transition shadow-lg text-lg flex items-center justify-center space-x-2">
+                <span>🚀 Abrir Tela de Propagandas (Tela Cheia)</span>
             </button>
         </div>
 
-        <!-- SEÇÃO: CONTROLES DE VOLUME INDEPENDENTES -->
+        <!-- CONTROLE DE VOLUME DAS PROPAGANDAS -->
         <section class="bg-gray-900 border border-gray-800 p-6 rounded-2xl shadow-xl space-y-4">
             <div class="border-b border-gray-800 pb-3">
-                <h2 class="text-lg font-semibold text-yellow-400">🎚️ Controle de Volume Remoto</h2>
-                <p class="text-xs text-gray-400">Ajuste o som da TV e das propagandas diretamente por aqui.</p>
+                <h2 class="text-lg font-semibold text-yellow-400">🎚️ Controle de Volume das Propagandas</h2>
+                <p class="text-xs text-gray-400">Ajuste o volume geral das propagandas em tempo real.</p>
             </div>
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                <!-- Volume TV -->
-                <div class="space-y-2 bg-gray-950 p-4 rounded-xl border border-gray-800">
-                    <div class="flex justify-between text-xs font-medium">
-                        <span class="text-blue-400">📺 Volume dos Canais (TV)</span>
-                        <span id="label-vol-tv" class="text-gray-300">100%</span>
-                    </div>
-                    <input type="range" id="range-vol-tv" min="0" max="100" value="100" oninput="alterarVolumeTv(this.value)" class="w-full accent-blue-500 cursor-pointer">
+            <div class="space-y-2 bg-gray-950 p-4 rounded-xl border border-gray-800">
+                <div class="flex justify-between text-xs font-medium">
+                    <span class="text-pink-400">🎬 Volume das Propagandas</span>
+                    <span id="label-vol-prop" class="text-gray-300">100%</span>
                 </div>
-
-                <!-- Volume Propagandas -->
-                <div class="space-y-2 bg-gray-950 p-4 rounded-xl border border-gray-800">
-                    <div class="flex justify-between text-xs font-medium">
-                        <span class="text-pink-400">🎬 Volume das Propagandas</span>
-                        <span id="label-vol-prop" class="text-gray-300">100%</span>
-                    </div>
-                    <input type="range" id="range-vol-prop" min="0" max="100" value="100" oninput="alterarVolumeProp(this.value)" class="w-full accent-pink-500 cursor-pointer">
-                </div>
+                <input type="range" id="range-vol-prop" min="0" max="100" value="100" oninput="alterarVolumeProp(this.value)" class="w-full accent-pink-500 cursor-pointer">
             </div>
         </section>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- SEÇÃO 1: CANAIS DE TV -->
-            <section class="bg-gray-900 border border-gray-800 p-6 rounded-2xl shadow-xl space-y-6">
-                <div class="flex justify-between items-center border-b border-gray-800 pb-4">
-                    <h2 class="text-lg font-semibold text-blue-400">📺 Canais de TV ao Vivo</h2>
-                    <span class="text-xs bg-blue-950 text-blue-300 px-2.5 py-1 rounded-full border border-blue-800">Horizontal</span>
+        <!-- BIBLIOTECA DE PROPAGANDAS -->
+        <section class="bg-gray-900 border border-gray-800 p-6 rounded-2xl shadow-xl space-y-6">
+            <div class="flex justify-between items-center border-b border-gray-800 pb-4">
+                <h2 class="text-lg font-semibold text-pink-400">🎬 Biblioteca de Propagandas</h2>
+                <span class="text-xs bg-pink-950 text-pink-300 px-2.5 py-1 rounded-full border border-pink-800">Vertical</span>
+            </div>
+
+            <div class="space-y-3">
+                <input type="text" id="input-nome-prop" placeholder="Nome (Ex: Mega Hair Nano Cápsulas)" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-pink-500">
+                <input type="text" id="input-link-prop" placeholder="Link ou ID do YouTube / Shorts" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-pink-500">
+                
+                <div class="flex items-center space-x-3 bg-gray-950 border border-gray-800 p-3 rounded-xl">
+                    <input type="checkbox" id="input-com-som-prop" class="w-4 h-4 accent-pink-600 rounded">
+                    <label for="input-com-som-prop" class="text-xs text-gray-300 cursor-pointer">Ativar som desta propaganda</label>
                 </div>
 
-                <div class="space-y-3">
-                    <input type="text" id="input-nome-canal" placeholder="Nome do Canal (Ex: CNN)" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-blue-500">
-                    <input type="text" id="input-link-canal" placeholder="Link ou ID do YouTube" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-blue-500">
-                    <button onclick="adicionarCanal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition text-sm">
-                        ➕ Salvar Canal
-                    </button>
-                </div>
+                <button onclick="adicionarPropaganda()" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-2.5 rounded-xl transition text-sm">
+                    ➕ Cadastrar Propaganda
+                </button>
+            </div>
 
-                <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
-                    <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Canais Salvos:</h3>
-                    <div id="lista-canais" class="space-y-2"></div>
-                </div>
-            </section>
+            <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Vídeos Cadastrados:</h3>
+                <div id="lista-biblioteca-props" class="space-y-2"></div>
+            </div>
+        </section>
 
-            <!-- SEÇÃO 2: BIBLIOTECA DE PROPAGANDAS -->
-            <section class="bg-gray-900 border border-gray-800 p-6 rounded-2xl shadow-xl space-y-6">
-                <div class="flex justify-between items-center border-b border-gray-800 pb-4">
-                    <h2 class="text-lg font-semibold text-pink-400">🎬 Biblioteca de Propagandas</h2>
-                    <span class="text-xs bg-pink-950 text-pink-300 px-2.5 py-1 rounded-full border border-pink-800">Vertical</span>
-                </div>
-
-                <div class="space-y-3">
-                    <input type="text" id="input-nome-prop" placeholder="Nome (Ex: Mega Hair Promo)" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-pink-500">
-                    <input type="text" id="input-link-prop" placeholder="Link ou ID do YouTube" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-pink-500">
-                    
-                    <div class="flex items-center space-x-3 bg-gray-950 border border-gray-800 p-3 rounded-xl">
-                        <input type="checkbox" id="input-com-som-prop" class="w-4 h-4 accent-pink-600 rounded">
-                        <label for="input-com-som-prop" class="text-xs text-gray-300 cursor-pointer">Ativar som desta propaganda</label>
-                    </div>
-
-                    <button onclick="adicionarPropaganda()" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-2.5 rounded-xl transition text-sm">
-                        ➕ Cadastrar Propaganda
-                    </button>
-                </div>
-
-                <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
-                    <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider">Vídeos Cadastrados:</h3>
-                    <div id="lista-biblioteca-props" class="space-y-2"></div>
-                </div>
-            </section>
-        </div>
-
-        <!-- SEÇÃO 3: MONTAGEM DA SEQUÊNCIA -->
+        <!-- MONTAGEM DA SEQUÊNCIA -->
         <section class="bg-gray-900 border border-gray-800 p-6 rounded-2xl shadow-xl space-y-6">
             <div class="flex justify-between items-center border-b border-gray-800 pb-4">
                 <div>
                     <h2 class="text-xl font-semibold text-emerald-400">⚙️ Sequência de Exibição (Playlist Vertical)</h2>
-                    <p class="text-xs text-gray-400 mt-1">Monte a ordem em que as propagandas vão passar na TV.</p>
+                    <p class="text-xs text-gray-400 mt-1">Monte a ordem em que as propagandas vão passar na tela inteira.</p>
                 </div>
                 <button onclick="salvarSequencia()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl transition text-sm shadow">
                     💾 Salvar Sequência
@@ -166,64 +120,52 @@
         </section>
     </main>
 
-    <!-- TELA DA TV -->
-    <main id="view-tv" class="hidden fixed inset-0 bg-black flex w-screen h-screen overflow-hidden">
+    <!-- TELA DA TV (APENAS PROPAGANDAS VERTICAIS NA PÁGINA INTEIRA) -->
+    <main id="view-tv" class="hidden fixed inset-0 bg-black w-screen h-screen overflow-hidden">
         <div id="modal-ativar-som" class="absolute inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-6 space-y-4">
             <div class="text-center space-y-2 max-w-md">
-                <h2 class="text-2xl font-bold text-emerald-400">📺 Pronto para iniciar a TV do Salão</h2>
-                <p class="text-sm text-gray-300">Clique no botão abaixo para iniciar a transmissão sincronizada.</p>
+                <h2 class="text-2xl font-bold text-emerald-400">🎬 Pronto para iniciar as Propagandas</h2>
+                <p class="text-sm text-gray-300">Clique no botão abaixo para iniciar a exibição em tela cheia.</p>
             </div>
             <button onclick="iniciarTransmissaoComSom()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-8 py-4 rounded-2xl transition shadow-2xl text-lg flex items-center space-x-2">
-                <span>🔊 Iniciar Transmissão com Som</span>
+                <span>🔊 Iniciar Exibição</span>
             </button>
         </div>
 
-        <!-- Barra Superior Flutuante: Voltar + Botões de Zoom -->
         <div class="absolute top-4 left-4 z-40 flex items-center space-x-2">
             <button onclick="mudarAba('painel')" class="bg-black/75 hover:bg-black text-white/90 px-4 py-2 rounded-xl text-sm backdrop-blur border border-white/15 transition shadow-2xl">
                 ⚙️ Voltar ao Painel
             </button>
-            <button onclick="ajustarZoomChannel(0.05)" class="bg-black/75 hover:bg-black text-white/90 px-3 py-2 rounded-xl text-sm backdrop-blur border border-white/15 transition shadow-2xl font-bold" title="Aumentar Zoom">
+            <button onclick="ajustarZoomProp(0.05)" class="bg-black/75 hover:bg-black text-white/90 px-3 py-2 rounded-xl text-sm backdrop-blur border border-white/15 transition shadow-2xl font-bold" title="Aumentar Zoom">
                 🔍+ Zoom
             </button>
-            <button onclick="ajustarZoomChannel(-0.05)" class="bg-black/75 hover:bg-black text-white/90 px-3 py-2 rounded-xl text-sm backdrop-blur border border-white/15 transition shadow-2xl font-bold" title="Diminuir Zoom">
+            <button onclick="ajustarZoomProp(-0.05)" class="bg-black/75 hover:bg-black text-white/90 px-3 py-2 rounded-xl text-sm backdrop-blur border border-white/15 transition shadow-2xl font-bold" title="Diminuir Zoom">
                 🔍- Zoom
             </button>
         </div>
 
         <div id="status-audio-tv" class="absolute top-4 right-4 z-40 bg-black/75 text-white/80 px-3 py-1.5 rounded-xl text-xs backdrop-blur border border-white/10 hidden">
-            🔊 TV ao Vivo com Som
+            🎬 Propaganda em Exibição
         </div>
 
-        <!-- Player Horizontal com Zoom Dinâmico -->
-        <div class="flex-1 h-full bg-black flex items-center justify-center relative overflow-hidden video-preenchimento">
-            <div id="player-horizontal-container" class="w-full h-full flex items-center justify-center absolute inset-0" style="transform: scale(1.35); transform-origin: center center; transition: transform 0.2s ease-out;">
-                <div id="yt-player-tv" class="w-full h-full"></div>
-            </div>
-        </div>
-
-        <!-- Player Vertical -->
-        <div class="w-[320px] lg:w-[360px] h-full bg-zinc-950 border-l border-zinc-900 flex flex-col items-center justify-center relative overflow-hidden video-preenchimento">
+        <!-- Container Único em Página Inteira -->
+        <div class="w-full h-full bg-black flex items-center justify-center relative overflow-hidden video-preenchimento">
             <div id="player-vertical-container" class="w-full h-full flex items-center justify-center zoom-preenchimento absolute inset-0">
                 <div id="yt-player-prop" class="w-full h-full"></div>
             </div>
         </div>
     </main>
 
-    <!-- Script de Controle de Zoom por Botão -->
     <script>
-        let escalaAtual = 1.35;
-        window.ajustarZoomChannel = function(delta) {
-            escalaAtual = Math.max(1.0, Math.min(2.5, escalaAtual + delta));
-            const container = document.getElementById('player-horizontal-container');
+        let escalaPropAtual = 1.15;
+        window.ajustarZoomProp = function(delta) {
+            escalaPropAtual = Math.max(1.0, Math.min(2.5, escalaPropAtual + delta));
+            const container = document.getElementById('player-vertical-container');
             if (container) {
-                container.style.transform = `scale(${escalaAtual})`;
+                container.style.transform = `scale(${escalaPropAtual})`;
             }
         };
-    </script>
 
-    <!-- Script para registrar o Service Worker do PWA -->
-    <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
